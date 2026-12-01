@@ -44,11 +44,13 @@ import {
   Filter,
   Download,
   RefreshCw,
+  Eye,
   Edit,
   Trash2,
   Loader2,
   Search,
   ArrowUpRight,
+  ArrowRightLeft,
   RotateCcw,
   FileText,
   ChevronDown,
@@ -117,6 +119,7 @@ export function AllTransactionsView({
   const [endDate, setEndDate] = React.useState<string>("");
 
   // Modal States
+  const [viewingRecord, setViewingRecord] = React.useState<any | null>(null);
   const [editingRecord, setEditingRecord] = React.useState<any | null>(null);
   const [editOpen, setEditOpen] = React.useState<boolean>(false);
   const [deleteConfirmRecord, setDeleteConfirmRecord] = React.useState<any | null>(null);
@@ -131,22 +134,51 @@ export function AllTransactionsView({
   const [isBulkDeleting, setIsBulkDeleting] = React.useState<boolean>(false);
   const [isGeneratingPdf, setIsGeneratingPdf] = React.useState<boolean>(false);
 
+  const buildFilterParams = React.useCallback(() => {
+    const filters: {
+      search?: string;
+      shopId?: string;
+      categoryId?: string;
+      type?: string;
+      paymentMethod?: string;
+      bankAccountId?: string;
+      status?: string;
+      startDate?: string;
+      endDate?: string;
+    } = {};
+
+    if (search.trim()) filters.search = search.trim();
+    if (shopFilter !== "ALL") filters.shopId = shopFilter;
+    if (categoryFilter !== "ALL") filters.categoryId = categoryFilter;
+    if (typeFilter !== "ALL") filters.type = typeFilter;
+    if (paymentMethodFilter !== "ALL") filters.paymentMethod = paymentMethodFilter;
+    if (bankAccountFilter !== "ALL") filters.bankAccountId = bankAccountFilter;
+    if (statusFilter !== "ALL") filters.status = statusFilter;
+    if (startDate) filters.startDate = startDate;
+    if (endDate) filters.endDate = endDate;
+
+    return filters;
+  }, [
+    search,
+    shopFilter,
+    categoryFilter,
+    typeFilter,
+    paymentMethodFilter,
+    bankAccountFilter,
+    statusFilter,
+    startDate,
+    endDate,
+  ]);
+
   const fetchRecords = React.useCallback(
     async (targetPage = page) => {
       setLoading(true);
       try {
-        const filters: any = { page: targetPage, limit: 25 };
-        if (search.trim()) filters.search = search.trim();
-        if (shopFilter !== "ALL") filters.shop = shopFilter;
-        if (categoryFilter !== "ALL") filters.category = categoryFilter;
-        if (typeFilter !== "ALL") filters.type = typeFilter;
-        if (paymentMethodFilter !== "ALL") filters.paymentMethod = paymentMethodFilter;
-        if (bankAccountFilter !== "ALL") filters.bankAccount = bankAccountFilter;
-        if (statusFilter !== "ALL") filters.status = statusFilter;
-        if (startDate) filters.startDate = startDate;
-        if (endDate) filters.endDate = endDate;
-
-        const res = await getAllTransactionsAdminAction(filters);
+        const res = await getAllTransactionsAdminAction({
+          ...buildFilterParams(),
+          page: targetPage,
+          limit: 25,
+        });
         if (res.success) {
           setRecords(res.records || []);
           setTotal(res.total || 0);
@@ -170,18 +202,7 @@ export function AllTransactionsView({
         setLoading(false);
       }
     },
-    [
-      page,
-      search,
-      shopFilter,
-      categoryFilter,
-      typeFilter,
-      paymentMethodFilter,
-      bankAccountFilter,
-      statusFilter,
-      startDate,
-      endDate,
-    ]
+    [page, buildFilterParams]
   );
 
   const handleApplyFilters = () => {
@@ -189,7 +210,7 @@ export function AllTransactionsView({
     fetchRecords(1);
   };
 
-  const handleClearFilters = () => {
+  const handleClearFilters = async () => {
     setSearch("");
     setShopFilter("ALL");
     setCategoryFilter("ALL");
@@ -200,15 +221,32 @@ export function AllTransactionsView({
     setStartDate("");
     setEndDate("");
     setPage(1);
+    setLoading(true);
 
-    getAllTransactionsAdminAction({ page: 1, limit: 25 }).then((res) => {
+    try {
+      const res = await getAllTransactionsAdminAction({ page: 1, limit: 25 });
       if (res.success) {
         setRecords(res.records || []);
         setTotal(res.total || 0);
         setPage(res.page || 1);
         setTotalPages(res.totalPages || 1);
+      } else {
+        toast.create({
+          title: "Error",
+          description: res.error || "Failed to reset transactions.",
+          type: "error",
+        });
       }
-    });
+    } catch (err) {
+      console.error("Reset filters error:", err);
+      toast.create({
+        title: "System Error",
+        description: "Could not retrieve transaction records.",
+        type: "error",
+      });
+    } finally {
+      setLoading(false);
+    }
   };
 
   const editForm = useForm<AdminEditFinanceRecordInput>({
@@ -326,18 +364,7 @@ export function AllTransactionsView({
   const handleOpenBulkDelete = async () => {
     setIsCheckingEligible(true);
     try {
-      const filters: any = {};
-      if (search.trim()) filters.search = search.trim();
-      if (shopFilter !== "ALL") filters.shop = shopFilter;
-      if (categoryFilter !== "ALL") filters.category = categoryFilter;
-      if (typeFilter !== "ALL") filters.type = typeFilter;
-      if (paymentMethodFilter !== "ALL") filters.paymentMethod = paymentMethodFilter;
-      if (bankAccountFilter !== "ALL") filters.bankAccount = bankAccountFilter;
-      if (statusFilter !== "ALL") filters.status = statusFilter;
-      if (startDate) filters.startDate = startDate;
-      if (endDate) filters.endDate = endDate;
-
-      const res = await adminGetBulkDeleteEligibleCountAction(filters);
+      const res = await adminGetBulkDeleteEligibleCountAction(buildFilterParams());
       if (res.success) {
         setBulkDeleteCount(res.count ?? 0);
         setBulkDeleteConfirmation("");
@@ -365,15 +392,7 @@ export function AllTransactionsView({
     setIsBulkDeleting(true);
     try {
       const res = await adminBulkPermanentDeleteTransactionsAction({
-        shopId: shopFilter !== "ALL" ? shopFilter : undefined,
-        type: typeFilter !== "ALL" ? typeFilter : undefined,
-        paymentMethod: paymentMethodFilter !== "ALL" ? paymentMethodFilter : undefined,
-        bankAccountId: bankAccountFilter !== "ALL" ? bankAccountFilter : undefined,
-        categoryId: categoryFilter !== "ALL" ? categoryFilter : undefined,
-        status: statusFilter !== "ALL" ? statusFilter : undefined,
-        startDate: startDate || undefined,
-        endDate: endDate || undefined,
-        search: search.trim() || undefined,
+        ...buildFilterParams(),
         confirmationPhrase: bulkDeleteConfirmation,
       });
 
@@ -449,18 +468,7 @@ export function AllTransactionsView({
   const handleDownloadStatementPDF = async () => {
     setIsGeneratingPdf(true);
     try {
-      const filters: any = {};
-      if (search.trim()) filters.search = search.trim();
-      if (shopFilter !== "ALL") filters.shopId = shopFilter;
-      if (categoryFilter !== "ALL") filters.categoryId = categoryFilter;
-      if (typeFilter !== "ALL") filters.type = typeFilter;
-      if (paymentMethodFilter !== "ALL") filters.paymentMethod = paymentMethodFilter;
-      if (bankAccountFilter !== "ALL") filters.bankAccountId = bankAccountFilter;
-      if (statusFilter !== "ALL") filters.status = statusFilter;
-      if (startDate) filters.startDate = startDate;
-      if (endDate) filters.endDate = endDate;
-
-      const res = await getFilteredTransactionsForPdfAction(filters);
+      const res = await getFilteredTransactionsForPdfAction(buildFilterParams());
       if (!res.success || !res.records || !res.summary || !res.appliedFilters) {
         toast.create({
           title: "PDF Error",
@@ -497,7 +505,7 @@ export function AllTransactionsView({
       accessorKey: "date",
       header: "Date",
       cell: ({ row }) => {
-        const d = new Date(row.original.createdAt || row.original.date);
+        const d = new Date(row.original.date || row.original.createdAt);
         return (
           <span className="font-mono text-base font-semibold text-foreground whitespace-nowrap">
             {d.toLocaleDateString()}
@@ -508,11 +516,40 @@ export function AllTransactionsView({
     {
       accessorKey: "shop.name",
       header: "Branch",
-      cell: ({ row }) => (
-        <span className="text-base font-bold text-foreground">
-          {row.original.shop?.name || "Global"}
-        </span>
-      ),
+      cell: ({ row }) => {
+        const rec = row.original;
+        if (rec.isCrossBranchPayment && rec.beneficiaryShop) {
+          const collectedAt = rec.collectingShop?.name || rec.shop?.name || "Other Branch";
+          return (
+            <div className="flex flex-col gap-1">
+              <span className="text-base font-bold text-foreground">
+                {rec.beneficiaryShop.name}
+              </span>
+              <span className="inline-flex items-center gap-1 px-2 py-0.5 rounded-lg text-xs font-semibold bg-surface/60 border border-muted/30 text-muted-foreground w-fit whitespace-nowrap">
+                <ArrowRightLeft className="size-3 shrink-0" />
+                Via {collectedAt}
+              </span>
+            </div>
+          );
+        }
+        if (rec.isRelatedToBranch && rec.relatedBranch) {
+          return (
+            <div className="flex flex-col gap-1">
+              <span className="text-base font-bold text-foreground">
+                {rec.shop?.name || "Global"}
+              </span>
+              <span className="inline-flex items-center gap-1 px-2 py-0.5 rounded-lg text-xs font-semibold bg-surface/60 border border-muted/30 text-muted-foreground w-fit whitespace-nowrap">
+                For: {rec.relatedBranch.name}
+              </span>
+            </div>
+          );
+        }
+        return (
+          <span className="text-base font-bold text-foreground">
+            {rec.shop?.name || "Global"}
+          </span>
+        );
+      },
     },
     {
       accessorKey: "billNumber",
@@ -587,7 +624,14 @@ export function AllTransactionsView({
       cell: ({ row }) => {
         const rec = row.original;
         return (
-          <div className="flex items-center gap-2">
+          <div className="flex items-center gap-1.5">
+            <button
+              onClick={() => setViewingRecord(rec)}
+              className="p-2 rounded-xl text-muted-foreground hover:text-foreground hover:bg-surface/50 transition-colors"
+              title="View Details"
+            >
+              <Eye className="size-5" />
+            </button>
             <button
               onClick={() => handleOpenEdit(rec)}
               className="p-2 rounded-xl text-foreground hover:bg-surface/50 transition-colors"
@@ -756,11 +800,30 @@ export function AllTransactionsView({
                   <option value="BANK_TRANSFER">Bank Transfer</option>
                   <option value="CHEQUE">Cheque</option>
                   <option value="ONLINE">Online</option>
+                  <option value="CREDIT">Credit</option>
                 </select>
               </div>
             </div>
 
-            <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-4">
+            <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4">
+              <div className="space-y-2">
+                <label className="text-base font-semibold text-foreground">
+                  Category
+                </label>
+                <select
+                  value={categoryFilter}
+                  onChange={(e) => setCategoryFilter(e.target.value)}
+                  className="w-full h-14 rounded-2xl border border-muted/30 bg-surface/40 text-foreground px-4 text-base font-medium outline-none focus:border-foreground/50"
+                >
+                  <option value="ALL">All Categories</option>
+                  {categories.map((c) => (
+                    <option key={c._id} value={c._id}>
+                      {c.name}
+                    </option>
+                  ))}
+                </select>
+              </div>
+
               <div className="space-y-2">
                 <label className="text-base font-semibold text-foreground">
                   Bank Account
@@ -834,33 +897,12 @@ export function AllTransactionsView({
       <div className="glass-panel rounded-3xl p-6 sm:p-10 space-y-6 border-muted/20 shadow-lg">
         <div className="flex items-center justify-between text-base font-semibold text-muted-foreground">
           <span>
-            <strong className="text-foreground">{records.length}</strong> of{" "}
-            <strong className="text-foreground">{total}</strong> records
+            Showing{" "}
+            <strong className="text-foreground">
+              {total === 0 ? 0 : (page - 1) * 25 + 1}–{Math.min(page * 25, total)}
+            </strong>{" "}
+            of <strong className="text-foreground">{total}</strong> records
           </span>
-
-          {totalPages > 1 && (
-            <div className="flex items-center gap-3">
-              <Button
-                variant="outline"
-                disabled={page <= 1 || loading}
-                onClick={() => fetchRecords(page - 1)}
-                className="h-11 rounded-xl px-4 text-base font-medium border-muted/20"
-              >
-                Previous
-              </Button>
-              <span className="font-mono text-base font-bold text-foreground">
-                {page} / {totalPages}
-              </span>
-              <Button
-                variant="outline"
-                disabled={page >= totalPages || loading}
-                onClick={() => fetchRecords(page + 1)}
-                className="h-11 rounded-xl px-4 text-base font-medium border-muted/20"
-              >
-                Next
-              </Button>
-            </div>
-          )}
         </div>
 
         <DataTable
@@ -869,8 +911,447 @@ export function AllTransactionsView({
           searchKey="billNumber"
           searchPlaceholder="Quick filter bill number..."
           loading={loading}
+          serverPagination={{
+            page,
+            totalPages,
+            total,
+            onPageChange: fetchRecords,
+          }}
         />
       </div>
+
+      {/* VIEW DETAIL MODAL */}
+      <Dialog
+        open={!!viewingRecord}
+        onOpenChange={(open) => {
+          if (!open) setViewingRecord(null);
+        }}
+      >
+        <DialogContent className="sm:max-w-2xl max-h-[90vh] overflow-y-auto glass-panel border border-muted/30 rounded-3xl p-6 md:p-8 shadow-2xl space-y-6">
+          {viewingRecord && (() => {
+            const r = viewingRecord;
+            const formatLkr = (val: unknown) =>
+              `LKR ${Number(val || 0).toLocaleString(undefined, { minimumFractionDigits: 2, maximumFractionDigits: 2 })}`;
+            const formatDateOnly = (val: unknown) =>
+              val ? new Date(String(val)).toLocaleDateString() : "—";
+            const formatDateTime = (val: unknown) =>
+              val ? new Date(String(val)).toLocaleString() : "—";
+
+            const flowLabel = r.isDailySettlement
+              ? "Daily Settlement"
+              : r.type === "INCOME"
+                ? "Inflow (+)"
+                : "Outflow (-)";
+
+            const contextTags = [
+              r.isCrossBranchPayment && "Cross-Branch",
+              r.isCommunicationItem && "Communication",
+              r.isTelecomReload && "Telecom Reload",
+              r.isUtilityBill && "Utility Bill",
+              r.isDebtRepayment && "Debt Repayment",
+              r.isOpeningFloat && "Opening Float",
+              r.isDailySettlement && "Daily Settlement",
+              r.isCashAdjustment && `Adjustment (${r.adjustmentType || "CASH"})`,
+              r.isLocked && "Locked",
+            ].filter(Boolean) as string[];
+
+            return (
+              <>
+                <DialogHeader className="space-y-3">
+                  <div className="flex flex-wrap items-center justify-between gap-3 pr-6">
+                    <div className="space-y-1">
+                      <DialogTitle className="text-2xl font-bold tracking-tight font-mono text-foreground">
+                        {r.billNumber}
+                      </DialogTitle>
+                      <p className="text-sm text-muted-foreground">
+                        {formatDateOnly(r.date || r.createdAt)} • {flowLabel}
+                      </p>
+                    </div>
+                    <StatusBadge status={r.status} />
+                  </div>
+
+                  {contextTags.length > 0 && (
+                    <div className="flex flex-wrap gap-1.5">
+                      {contextTags.map((tag) => (
+                        <span
+                          key={tag}
+                          className="px-2.5 py-1 rounded-xl text-xs font-semibold bg-surface/50 border border-muted/30 text-muted-foreground"
+                        >
+                          {tag}
+                        </span>
+                      ))}
+                    </div>
+                  )}
+                </DialogHeader>
+
+                {/* Primary Amount & Payment Summary */}
+                <div className="rounded-2xl bg-surface/40 border border-muted/20 p-5 flex flex-col sm:flex-row sm:items-center sm:justify-between gap-4">
+                  <div className="space-y-1">
+                    <div className="text-xs font-semibold text-muted-foreground uppercase tracking-wider">
+                      Transaction Amount
+                    </div>
+                    <div
+                      className={`text-3xl font-mono font-bold tracking-tight ${
+                        r.type === "INCOME" && !r.isDailySettlement
+                          ? "text-stat-1"
+                          : "text-foreground"
+                      }`}
+                    >
+                      {formatLkr(r.amount)}
+                    </div>
+                    {r.approvedAmount != null && Number(r.approvedAmount) !== Number(r.amount) && (
+                      <div className="text-xs font-mono text-muted-foreground">
+                        Approved: <strong className="text-foreground">{formatLkr(r.approvedAmount)}</strong>
+                      </div>
+                    )}
+                  </div>
+
+                  <div className="sm:text-right space-y-1">
+                    <div className="text-xs font-semibold text-muted-foreground uppercase tracking-wider">
+                      Payment Method
+                    </div>
+                    <div className="text-base font-bold text-foreground">
+                      {String(r.paymentMethod || "CASH").replace(/_/g, " ")}
+                    </div>
+                    {r.bankAccount && (
+                      <div className="text-xs text-muted-foreground font-mono">
+                        {r.bankAccount.bankName} • {r.bankAccount.accountNumber}
+                      </div>
+                    )}
+                    {r.runningBalance != null && (
+                      <div className="text-xs text-muted-foreground font-mono">
+                        Balance: {formatLkr(r.runningBalance)}
+                      </div>
+                    )}
+                  </div>
+                </div>
+
+                {/* Core Metadata */}
+                <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
+                  <div className="rounded-2xl bg-surface/30 border border-muted/20 p-4 space-y-1">
+                    <div className="text-xs font-semibold text-muted-foreground uppercase tracking-wider">
+                      {r.isCrossBranchPayment && r.beneficiaryShop ? "Beneficiary Branch" : "Branch"}
+                    </div>
+                    <div className="text-sm font-bold text-foreground">
+                      {r.isCrossBranchPayment && r.beneficiaryShop
+                        ? `${r.beneficiaryShop.name} (${r.beneficiaryShop.code || ""})`
+                        : r.shop?.name
+                          ? `${r.shop.name} (${r.shop.code || ""})`
+                          : "Global"}
+                    </div>
+                    {r.isCrossBranchPayment && (
+                      <div className="text-xs text-muted-foreground flex items-center gap-1 pt-0.5">
+                        <ArrowRightLeft className="size-3 shrink-0" />
+                        <span>
+                          Collected at {r.collectingShop?.name || r.shop?.name || "Other Branch"}
+                        </span>
+                      </div>
+                    )}
+                    {!r.isCrossBranchPayment && r.isRelatedToBranch && r.relatedBranch && (
+                      <div className="text-xs text-muted-foreground pt-0.5">
+                        For: {r.relatedBranch.name}
+                        {r.relatedBranchNote ? ` — ${r.relatedBranchNote}` : ""}
+                      </div>
+                    )}
+                  </div>
+
+                  <div className="rounded-2xl bg-surface/30 border border-muted/20 p-4 space-y-1.5">
+                    <div className="text-xs font-semibold text-muted-foreground uppercase tracking-wider">
+                      Category
+                    </div>
+                    <div>
+                      <CategoryBadge
+                        name={r.category?.name || "General"}
+                        colorToken={r.category?.colorToken}
+                      />
+                    </div>
+                  </div>
+                </div>
+
+                {/* Description / Reason */}
+                <div className="rounded-2xl bg-surface/30 border border-muted/20 p-4 space-y-1.5">
+                  <div className="text-xs font-semibold text-muted-foreground uppercase tracking-wider">
+                    Description / Reason
+                  </div>
+                  <p className="text-sm text-foreground leading-relaxed whitespace-pre-wrap">
+                    {r.reason || "—"}
+                  </p>
+                </div>
+
+                {/* Cross-Branch Settlement Details */}
+                {r.isCrossBranchPayment && (
+                  <div className="rounded-2xl bg-surface/30 border border-muted/20 p-4 space-y-3">
+                    <div className="text-xs font-semibold text-muted-foreground uppercase tracking-wider">
+                      Inter-Branch Settlement
+                    </div>
+                    <div className="grid grid-cols-2 sm:grid-cols-3 gap-3 text-sm">
+                      <div>
+                        <div className="text-xs text-muted-foreground">Status</div>
+                        <div className="font-semibold text-foreground">
+                          {r.interBranchSettlementStatus || "UNSETTLED"}
+                        </div>
+                      </div>
+                      {r.settlementType && (
+                        <div>
+                          <div className="text-xs text-muted-foreground">Method</div>
+                          <div className="font-semibold text-foreground">
+                            {String(r.settlementType).replace(/_/g, " ")}
+                          </div>
+                        </div>
+                      )}
+                      {r.settlementReference && (
+                        <div>
+                          <div className="text-xs text-muted-foreground">Reference</div>
+                          <div className="font-mono font-semibold text-foreground">
+                            {r.settlementReference}
+                          </div>
+                        </div>
+                      )}
+                      {r.settledBy && (
+                        <div>
+                          <div className="text-xs text-muted-foreground">Settled By</div>
+                          <div className="font-semibold text-foreground">{r.settledBy.name}</div>
+                        </div>
+                      )}
+                      {r.settledAt && (
+                        <div>
+                          <div className="text-xs text-muted-foreground">Settled At</div>
+                          <div className="font-mono text-xs text-foreground">
+                            {formatDateTime(r.settledAt)}
+                          </div>
+                        </div>
+                      )}
+                    </div>
+                    {r.settlementNote && (
+                      <div className="text-xs text-muted-foreground pt-1 border-t border-muted/20">
+                        Note: {r.settlementNote}
+                      </div>
+                    )}
+                  </div>
+                )}
+
+                {/* Communication / Item / Telecom Details */}
+                {(r.isCommunicationItem || r.itemCode || r.itemName || r.isTelecomReload) && (
+                  <div className="rounded-2xl bg-surface/30 border border-muted/20 p-4 space-y-3">
+                    <div className="text-xs font-semibold text-muted-foreground uppercase tracking-wider">
+                      {r.isTelecomReload ? "Telecom & Item Details" : "Item Details"}
+                    </div>
+                    <div className="grid grid-cols-2 sm:grid-cols-3 gap-3 text-sm">
+                      {r.itemName && (
+                        <div>
+                          <div className="text-xs text-muted-foreground">Item</div>
+                          <div className="font-semibold text-foreground">{r.itemName}</div>
+                        </div>
+                      )}
+                      {r.itemCode && (
+                        <div>
+                          <div className="text-xs text-muted-foreground">Item Code</div>
+                          <div className="font-mono font-semibold text-foreground">{r.itemCode}</div>
+                        </div>
+                      )}
+                      {r.quantity != null && (
+                        <div>
+                          <div className="text-xs text-muted-foreground">Quantity</div>
+                          <div className="font-mono font-semibold text-foreground">{r.quantity}</div>
+                        </div>
+                      )}
+                      {r.sellingPrice != null && r.sellingPrice > 0 && (
+                        <div>
+                          <div className="text-xs text-muted-foreground">Selling Price</div>
+                          <div className="font-mono font-semibold text-foreground">{formatLkr(r.sellingPrice)}</div>
+                        </div>
+                      )}
+                      {r.actualPrice != null && r.actualPrice > 0 && (
+                        <div>
+                          <div className="text-xs text-muted-foreground">Actual Cost</div>
+                          <div className="font-mono font-semibold text-foreground">{formatLkr(r.actualPrice)}</div>
+                        </div>
+                      )}
+                      {r.discountPrice != null && r.discountPrice > 0 && (
+                        <div>
+                          <div className="text-xs text-muted-foreground">Discount</div>
+                          <div className="font-mono font-semibold text-foreground">{formatLkr(r.discountPrice)}</div>
+                        </div>
+                      )}
+                      {r.additionalCost != null && r.additionalCost > 0 && (
+                        <div>
+                          <div className="text-xs text-muted-foreground">Additional Cost</div>
+                          <div className="font-mono font-semibold text-foreground">{formatLkr(r.additionalCost)}</div>
+                        </div>
+                      )}
+                      {r.telecomOperator && (
+                        <div>
+                          <div className="text-xs text-muted-foreground">Operator</div>
+                          <div className="font-semibold text-foreground">{r.telecomOperator}</div>
+                        </div>
+                      )}
+                      {r.telecomType && (
+                        <div>
+                          <div className="text-xs text-muted-foreground">Reload Type</div>
+                          <div className="font-semibold text-foreground">{r.telecomType}</div>
+                        </div>
+                      )}
+                      {r.commissionEarned != null && r.commissionEarned > 0 && (
+                        <div>
+                          <div className="text-xs text-muted-foreground">Commission</div>
+                          <div className="font-mono font-semibold text-foreground">
+                            {formatLkr(r.commissionEarned)}
+                            {r.commissionRate ? ` (${r.commissionRate}%)` : ""}
+                          </div>
+                        </div>
+                      )}
+                    </div>
+                  </div>
+                )}
+
+                {/* Utility Bill Details */}
+                {r.isUtilityBill && (
+                  <div className="rounded-2xl bg-surface/30 border border-muted/20 p-4 space-y-3">
+                    <div className="text-xs font-semibold text-muted-foreground uppercase tracking-wider">
+                      Utility Bill Details
+                    </div>
+                    <div className="grid grid-cols-2 sm:grid-cols-3 gap-3 text-sm">
+                      {r.utilityBillType && (
+                        <div>
+                          <div className="text-xs text-muted-foreground">Type</div>
+                          <div className="font-semibold text-foreground">{r.utilityBillType}</div>
+                        </div>
+                      )}
+                      {r.utilityAccountNumber && (
+                        <div>
+                          <div className="text-xs text-muted-foreground">Account No</div>
+                          <div className="font-mono font-semibold text-foreground">
+                            {r.utilityAccountNumber}
+                          </div>
+                        </div>
+                      )}
+                      {r.billAmount != null && (
+                        <div>
+                          <div className="text-xs text-muted-foreground">Bill Amount</div>
+                          <div className="font-mono font-semibold text-foreground">
+                            {formatLkr(r.billAmount)}
+                          </div>
+                        </div>
+                      )}
+                      {r.serviceCharge != null && r.serviceCharge > 0 && (
+                        <div>
+                          <div className="text-xs text-muted-foreground">Service Charge</div>
+                          <div className="font-mono font-semibold text-foreground">
+                            {formatLkr(r.serviceCharge)}
+                          </div>
+                        </div>
+                      )}
+                      {r.providerFee != null && r.providerFee > 0 && (
+                        <div>
+                          <div className="text-xs text-muted-foreground">Provider Fee</div>
+                          <div className="font-mono font-semibold text-foreground">
+                            {formatLkr(r.providerFee)}
+                          </div>
+                        </div>
+                      )}
+                    </div>
+                  </div>
+                )}
+
+                {/* Customer / Credit Details */}
+                {(r.customerName || r.customerPhone || r.isDebtRepayment) && (
+                  <div className="rounded-2xl bg-surface/30 border border-muted/20 p-4 space-y-3">
+                    <div className="text-xs font-semibold text-muted-foreground uppercase tracking-wider">
+                      Customer / Credit Details
+                    </div>
+                    <div className="grid grid-cols-1 sm:grid-cols-2 gap-3 text-sm">
+                      {r.customerName && (
+                        <div>
+                          <div className="text-xs text-muted-foreground">Customer Name</div>
+                          <div className="font-semibold text-foreground">{r.customerName}</div>
+                        </div>
+                      )}
+                      {r.customerPhone && (
+                        <div>
+                          <div className="text-xs text-muted-foreground">Phone</div>
+                          <div className="font-mono font-semibold text-foreground">{r.customerPhone}</div>
+                        </div>
+                      )}
+                    </div>
+                  </div>
+                )}
+
+                {/* Audit & Review Trail */}
+                <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
+                  <div className="rounded-2xl bg-surface/30 border border-muted/20 p-4 space-y-1">
+                    <div className="text-xs font-semibold text-muted-foreground uppercase tracking-wider">
+                      Created By
+                    </div>
+                    <div className="text-sm font-semibold text-foreground">
+                      {r.createdBy?.name || "System"}
+                    </div>
+                    {r.createdBy?.email && (
+                      <div className="text-xs text-muted-foreground">{r.createdBy.email}</div>
+                    )}
+                    <div className="text-xs font-mono text-muted-foreground pt-0.5">
+                      {formatDateTime(r.createdAt)}
+                    </div>
+                  </div>
+
+                  <div className="rounded-2xl bg-surface/30 border border-muted/20 p-4 space-y-1">
+                    <div className="text-xs font-semibold text-muted-foreground uppercase tracking-wider">
+                      Reviewed By
+                    </div>
+                    {r.reviewedBy ? (
+                      <>
+                        <div className="text-sm font-semibold text-foreground">
+                          {r.reviewedBy.name}
+                        </div>
+                        {r.reviewedAt && (
+                          <div className="text-xs font-mono text-muted-foreground">
+                            {formatDateTime(r.reviewedAt)}
+                          </div>
+                        )}
+                        {r.reviewRemarks && (
+                          <div className="text-xs text-muted-foreground pt-0.5">
+                            “{r.reviewRemarks}”
+                          </div>
+                        )}
+                      </>
+                    ) : (
+                      <div className="text-sm text-muted-foreground">
+                        {r.reviewRemarks || "Not reviewed yet"}
+                      </div>
+                    )}
+                  </div>
+                </div>
+
+                <div className="text-[11px] font-mono text-muted-foreground/70 px-1">
+                  Record ID: {r._id}
+                </div>
+
+                <DialogFooter className="gap-3 pt-2">
+                  <Button
+                    type="button"
+                    variant="outline"
+                    onClick={() => {
+                      const target = r;
+                      setViewingRecord(null);
+                      handleOpenEdit(target);
+                    }}
+                    className="h-12 rounded-2xl text-sm px-6 border-muted/30 gap-2"
+                  >
+                    <Edit className="size-4" />
+                    <span>Edit</span>
+                  </Button>
+                  <Button
+                    type="button"
+                    onClick={() => setViewingRecord(null)}
+                    className="h-12 rounded-2xl bg-foreground text-background hover:opacity-90 font-semibold text-sm px-8"
+                  >
+                    Close
+                  </Button>
+                </DialogFooter>
+              </>
+            );
+          })()}
+        </DialogContent>
+      </Dialog>
 
       {/* EDIT MODAL */}
       <Dialog open={editOpen} onOpenChange={setEditOpen}>

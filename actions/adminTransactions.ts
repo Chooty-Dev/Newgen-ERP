@@ -32,6 +32,132 @@ interface AdminTransactionsFilterParams {
   limit?: number;
 }
 
+function escapeRegex(value: string): string {
+  return value.replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
+}
+
+function buildAdminTransactionQuery(
+  params: AdminTransactionsFilterParams,
+  options: { applyTypeFilter?: boolean } = {}
+): Record<string, unknown> {
+  const { applyTypeFilter = true } = options;
+  const query: Record<string, unknown> = {
+    isDeleted: { $ne: true },
+  };
+  const andClauses: Record<string, unknown>[] = [];
+
+  const targetShopObjId =
+    params.shopId && params.shopId !== "ALL"
+      ? new mongoose.Types.ObjectId(params.shopId)
+      : null;
+
+  if (targetShopObjId) {
+    andClauses.push({
+      $or: [
+        { shop: targetShopObjId },
+        { beneficiaryShop: targetShopObjId, isCrossBranchPayment: true },
+      ],
+    });
+  }
+
+  if (applyTypeFilter && params.type && params.type !== "ALL") {
+    if (targetShopObjId) {
+      if (params.type === "INCOME") {
+        andClauses.push({
+          $or: [
+            {
+              shop: targetShopObjId,
+              $or: [
+                { isCommunicationItem: true },
+                { isCrossBranchPayment: true },
+                { type: "INCOME" },
+              ],
+            },
+            {
+              beneficiaryShop: targetShopObjId,
+              isCrossBranchPayment: true,
+              shop: { $ne: targetShopObjId },
+              isCommunicationItem: { $ne: true },
+            },
+          ],
+        });
+      } else {
+        andClauses.push({
+          $or: [
+            {
+              shop: targetShopObjId,
+              isCommunicationItem: { $ne: true },
+              isCrossBranchPayment: { $ne: true },
+              type: "EXPENSE",
+            },
+            {
+              beneficiaryShop: targetShopObjId,
+              isCrossBranchPayment: true,
+              shop: { $ne: targetShopObjId },
+              isCommunicationItem: true,
+            },
+          ],
+        });
+      }
+    } else if (params.type === "INCOME") {
+      andClauses.push({
+        $or: [{ isCommunicationItem: true }, { type: "INCOME" }],
+      });
+    } else {
+      query.type = "EXPENSE";
+      query.isCommunicationItem = { $ne: true };
+    }
+  }
+
+  if (params.paymentMethod && params.paymentMethod !== "ALL") {
+    query.paymentMethod = params.paymentMethod;
+  }
+
+  if (params.bankAccountId && params.bankAccountId !== "ALL") {
+    query.bankAccount = new mongoose.Types.ObjectId(params.bankAccountId);
+  }
+
+  if (params.categoryId && params.categoryId !== "ALL") {
+    query.category = new mongoose.Types.ObjectId(params.categoryId);
+  }
+
+  if (params.status && params.status !== "ALL") {
+    query.status = params.status;
+  }
+
+  if (params.startDate || params.endDate) {
+    const dateFilter: Record<string, unknown> = {};
+    if (params.startDate) {
+      const start = new Date(params.startDate);
+      if (!params.startDate.includes("T")) start.setUTCHours(0, 0, 0, 0);
+      dateFilter.$gte = start;
+    }
+    if (params.endDate) {
+      const end = new Date(params.endDate);
+      if (!params.endDate.includes("T")) end.setUTCHours(23, 59, 59, 999);
+      dateFilter.$lte = end;
+    }
+    query.date = dateFilter;
+  }
+
+  if (params.search && params.search.trim().length > 0) {
+    const cleanSearch = escapeRegex(sanitizeInput(params.search.trim()));
+    andClauses.push({
+      $or: [
+        { billNumber: { $regex: cleanSearch, $options: "i" } },
+        { reason: { $regex: cleanSearch, $options: "i" } },
+        { itemCode: { $regex: cleanSearch, $options: "i" } },
+      ],
+    });
+  }
+
+  if (andClauses.length > 0) {
+    query.$and = andClauses;
+  }
+
+  return query;
+}
+
 export async function getAllTransactionsAdminAction(params: AdminTransactionsFilterParams = {}) {
   const session = await auth();
   if (!session?.user?.id || !isAdmin(session.user as any)) {
@@ -41,68 +167,7 @@ export async function getAllTransactionsAdminAction(params: AdminTransactionsFil
   try {
     await connectDB();
 
-    const query: Record<string, unknown> = {
-      isDeleted: { $ne: true },
-    };
-
-    if (params.shopId && params.shopId !== "ALL") {
-      const targetShopObjId = new mongoose.Types.ObjectId(params.shopId);
-      query.$or = [
-        { shop: targetShopObjId },
-        { beneficiaryShop: targetShopObjId, isCrossBranchPayment: true },
-      ];
-    }
-
-    if (params.type && params.type !== "ALL") {
-      query.type = params.type;
-    }
-
-    if (params.paymentMethod && params.paymentMethod !== "ALL") {
-      query.paymentMethod = params.paymentMethod;
-    }
-
-    if (params.bankAccountId && params.bankAccountId !== "ALL") {
-      query.bankAccount = new mongoose.Types.ObjectId(params.bankAccountId);
-    }
-
-    if (params.categoryId && params.categoryId !== "ALL") {
-      query.category = new mongoose.Types.ObjectId(params.categoryId);
-    }
-
-    if (params.status && params.status !== "ALL") {
-      query.status = params.status;
-    }
-
-    if (params.startDate || params.endDate) {
-      const dateFilter: Record<string, unknown> = {};
-      if (params.startDate) {
-        dateFilter.$gte = new Date(params.startDate);
-      }
-      if (params.endDate) {
-        const end = new Date(params.endDate);
-        end.setHours(23, 59, 59, 999);
-        dateFilter.$lte = end;
-      }
-      query.date = dateFilter;
-    }
-
-    if (params.search && params.search.trim().length > 0) {
-      const cleanSearch = sanitizeInput(params.search.trim());
-      const searchConditions = [
-        { billNumber: { $regex: cleanSearch, $options: "i" } },
-        { reason: { $regex: cleanSearch, $options: "i" } },
-        { itemCode: { $regex: cleanSearch, $options: "i" } },
-      ];
-      if (query.$or) {
-        query.$and = [
-          { $or: query.$or },
-          { $or: searchConditions },
-        ];
-        delete query.$or;
-      } else {
-        query.$or = searchConditions;
-      }
-    }
+    const query = buildAdminTransactionQuery(params, { applyTypeFilter: true });
 
     const page = Math.max(1, Number(params.page) || 1);
     const limit = Math.max(1, Math.min(200, Number(params.limit) || 20));
@@ -118,6 +183,7 @@ export async function getAllTransactionsAdminAction(params: AdminTransactionsFil
         .populate("collectingShop", "name code shopType")
         .populate("createdBy", "name email")
         .populate("reviewedBy", "name email")
+        .populate("settledBy", "name email")
         .sort({ date: -1, createdAt: -1 })
         .skip(skip)
         .limit(limit)
@@ -164,9 +230,9 @@ export async function getFilteredTransactionsForPdfAction(params: AdminTransacti
   try {
     await connectDB();
 
-    const query: Record<string, unknown> = {
-      isDeleted: { $ne: true },
-    };
+    const query = buildAdminTransactionQuery(params, {
+      applyTypeFilter: !params.shopId || params.shopId === "ALL",
+    });
 
     let shopName = "All Branches";
     let typeLabel = "All Types";
@@ -176,59 +242,36 @@ export async function getFilteredTransactionsForPdfAction(params: AdminTransacti
     let statusLabel = "All Statuses";
 
     if (params.shopId && params.shopId !== "ALL") {
-      const targetShopObjId = new mongoose.Types.ObjectId(params.shopId);
-      const targetShopDoc = await Shop.findById(targetShopObjId).select("name code shopType").lean();
+      const targetShopDoc = await Shop.findById(params.shopId).select("name code shopType").lean();
       if (targetShopDoc) {
         shopName = `${targetShopDoc.name} (${targetShopDoc.code})`;
-        query.$or = [
-          { shop: targetShopObjId },
-          { beneficiaryShop: targetShopObjId, isCrossBranchPayment: true },
-        ];
       }
     }
 
     if (params.type && params.type !== "ALL") {
       typeLabel = params.type;
-      // Only filter in Mongo if all shops are selected; otherwise filter by effectiveType after resolving
-      if (!params.shopId || params.shopId === "ALL") {
-        query.type = params.type;
-      }
     }
 
     if (params.paymentMethod && params.paymentMethod !== "ALL") {
-      query.paymentMethod = params.paymentMethod;
       paymentMethodLabel = params.paymentMethod.replace(/_/g, " ");
     }
 
     if (params.bankAccountId && params.bankAccountId !== "ALL") {
-      query.bankAccount = new mongoose.Types.ObjectId(params.bankAccountId);
       const bk = await BankAccount.findById(params.bankAccountId).select("bankName accountNumber").lean();
       if (bk) bankAccountLabel = `${bk.bankName} - ${bk.accountNumber}`;
     }
 
     if (params.categoryId && params.categoryId !== "ALL") {
-      query.category = new mongoose.Types.ObjectId(params.categoryId);
       const cat = await Category.findById(params.categoryId).select("name").lean();
       if (cat) categoryLabel = cat.name;
     }
 
     if (params.status && params.status !== "ALL") {
-      query.status = params.status;
       statusLabel = params.status;
     }
 
     let dateRangeLabel = "All Time";
     if (params.startDate || params.endDate) {
-      const dateFilter: Record<string, unknown> = {};
-      if (params.startDate) {
-        dateFilter.$gte = new Date(params.startDate);
-      }
-      if (params.endDate) {
-        const end = new Date(params.endDate);
-        end.setHours(23, 59, 59, 999);
-        dateFilter.$lte = end;
-      }
-      query.date = dateFilter;
       if (params.startDate && params.endDate) {
         dateRangeLabel = `${params.startDate} to ${params.endDate}`;
       } else if (params.startDate) {
@@ -236,15 +279,6 @@ export async function getFilteredTransactionsForPdfAction(params: AdminTransacti
       } else if (params.endDate) {
         dateRangeLabel = `Until ${params.endDate}`;
       }
-    }
-
-    if (params.search && params.search.trim().length > 0) {
-      const cleanSearch = sanitizeInput(params.search.trim());
-      query.$or = [
-        { billNumber: { $regex: cleanSearch, $options: "i" } },
-        { reason: { $regex: cleanSearch, $options: "i" } },
-        { itemCode: { $regex: cleanSearch, $options: "i" } },
-      ];
     }
 
     // Retrieve records
