@@ -226,6 +226,13 @@ export function SummaryReportsView({
       accessorKey: "amount",
       header: "Amount",
       cell: ({ row }) => {
+        if (row.original.isDailySettlement) {
+          return (
+            <span className="font-mono text-base font-semibold text-muted-foreground">
+              LKR {Number(row.original.amount).toLocaleString(undefined, { minimumFractionDigits: 2 })} (Settlement)
+            </span>
+          );
+        }
         const isIncome = row.original.type === "INCOME";
         return (
           <span className={`font-mono text-base font-bold ${isIncome ? "text-stat-1" : "text-foreground"}`}>

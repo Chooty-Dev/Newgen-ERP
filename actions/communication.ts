@@ -594,6 +594,7 @@ export async function getTelecomSalesAnalyticsAction(params: {
       shop: shop._id,
       isDebtRepayment: { $ne: true },
       isOpeningFloat: { $ne: true },
+      isDailySettlement: { $ne: true },
       $nor: [
         { isCrossBranchPayment: true, isCommunicationItem: { $ne: true }, beneficiaryShop: { $ne: shop._id } },
         { isRelatedToBranch: true, isCommunicationItem: { $ne: true }, relatedBranch: { $ne: shop._id } },
@@ -664,7 +665,7 @@ export async function getTelecomSalesAnalyticsAction(params: {
     }> = {};
 
     for (const r of records) {
-      if (r.status === "REJECTED") continue;
+      if (r.status === "REJECTED" || r.type !== "INCOME") continue;
       const netVal = r.approvedAmount ?? r.amount;
       const qty = Number(r.quantity || 1);
 

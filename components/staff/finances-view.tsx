@@ -1489,7 +1489,20 @@ export function FinancesView({
       accessorKey: "amount",
       header: () => <span className="text-right block whitespace-nowrap">Amount (LKR)</span>,
       cell: ({ row }) => {
+        const isSettlement = Boolean(row.original.isDailySettlement);
         const isIncome = row.original.type === "INCOME";
+        if (isSettlement) {
+          return (
+            <div className="text-right whitespace-nowrap">
+              <span className="font-mono text-xs font-semibold text-muted-foreground block">
+                {Number(row.original.amount).toLocaleString(undefined, { minimumFractionDigits: 2 })}
+              </span>
+              <span className="text-[10px] font-medium text-muted-foreground/80 uppercase">
+                Settlement
+              </span>
+            </div>
+          );
+        }
         return (
           <span className={`font-mono text-xs font-bold text-right block whitespace-nowrap ${isIncome ? "text-emerald-500" : "text-foreground"}`}>
             {isIncome ? "+" : "-"} {Number(row.original.amount).toLocaleString(undefined, { minimumFractionDigits: 2 })}

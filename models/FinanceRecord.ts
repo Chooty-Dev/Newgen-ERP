@@ -28,6 +28,7 @@ export interface IFinanceRecord extends Document {
 
   // Float & Cash Reconciliation Adjustment Fields
   isOpeningFloat?: boolean;
+  isDailySettlement?: boolean;
   isCashAdjustment?: boolean;
   adjustmentType?: "SURPLUS" | "SHORTAGE" | null;
 
@@ -197,6 +198,11 @@ const FinanceRecordSchema = new Schema<IFinanceRecord>(
       index: true,
     },
     isOpeningFloat: {
+      type: Boolean,
+      default: false,
+      index: true,
+    },
+    isDailySettlement: {
       type: Boolean,
       default: false,
       index: true,

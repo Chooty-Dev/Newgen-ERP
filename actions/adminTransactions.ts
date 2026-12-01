@@ -282,8 +282,8 @@ export async function getFilteredTransactionsForPdfAction(params: AdminTransacti
         ? resolveShopEffectiveType(r, targetShopIdStr)
         : (r.isCommunicationItem ? "INCOME" : (r.type === "EXPENSE" ? "EXPENSE" : "INCOME"));
 
-      if (r.isDebtRepayment || r.isOpeningFloat) {
-        // Excluded from operational sales income
+      if (r.isDebtRepayment || r.isOpeningFloat || r.isDailySettlement) {
+        // Excluded from operational sales income & expense totals
       } else if (effectiveType === "INCOME") {
         totalIncome += amt;
         if (r.status === "APPROVED") approvedIncome += appAmt;

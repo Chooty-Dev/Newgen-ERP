@@ -1195,8 +1195,11 @@ export async function getShopDiscrepancyAuditData(
     }
 
     if (
-      r.type === "EXPENSE" &&
-      (r.reason?.includes("Daily Settlement") || r.reason?.includes("Float Sweep"))
+      (r.isDailySettlement && r.type === "EXPENSE") ||
+      (r.type === "EXPENSE" &&
+        (r.reason?.includes("Daily Settlement") ||
+          r.reason?.includes("Daily Cash Float Settlement") ||
+          r.reason?.includes("Float Sweep")))
     ) {
       dailySweeps += amt;
       continue;

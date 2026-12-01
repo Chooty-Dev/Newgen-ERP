@@ -426,7 +426,7 @@ export function AllTransactionsView({
       r.shop?.name || "",
       r.billNumber,
       r.category?.name || "",
-      r.type,
+      r.isDailySettlement ? "SETTLEMENT" : r.type,
       r.paymentMethod,
       r.amount,
       r.status,
@@ -545,15 +545,24 @@ export function AllTransactionsView({
     {
       accessorKey: "type",
       header: "Flow",
-      cell: ({ row }) => (
-        <span
-          className={`text-base font-bold ${
-            row.original.type === "INCOME" ? "text-stat-1" : "text-foreground"
-          }`}
-        >
-          {row.original.type === "INCOME" ? "Inflow" : "Outflow"}
-        </span>
-      ),
+      cell: ({ row }) => {
+        if (row.original.isDailySettlement) {
+          return (
+            <span className="text-base font-semibold text-muted-foreground">
+              Settlement
+            </span>
+          );
+        }
+        return (
+          <span
+            className={`text-base font-bold ${
+              row.original.type === "INCOME" ? "text-stat-1" : "text-foreground"
+            }`}
+          >
+            {row.original.type === "INCOME" ? "Inflow" : "Outflow"}
+          </span>
+        );
+      },
     },
     {
       accessorKey: "amount",

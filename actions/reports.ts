@@ -169,6 +169,8 @@ export async function getSummaryAnalyticsAction(params: AnalyticsParams = {}) {
           totalDebtRepayments += amt;
         } else if (rec.isOpeningFloat) {
           totalOpeningFloat += amt;
+        } else if (rec.isDailySettlement) {
+          // Daily settlements are internal cash transfers / owner handovers, not operational income/expense
         } else if (effectiveType === "INCOME") {
           totalIncome += amt;
         } else {
@@ -183,6 +185,7 @@ export async function getSummaryAnalyticsAction(params: AnalyticsParams = {}) {
     const timelineMap: Record<string, { date: string; income: number; expense: number }> = {};
     for (const rec of records) {
       if (rec.status === "REJECTED") continue;
+      if (rec.isDebtRepayment || rec.isOpeningFloat || rec.isDailySettlement) continue;
       const d = new Date(rec.date);
       let dateKey: string;
       if (params.period === "year") {
@@ -198,9 +201,7 @@ export async function getSummaryAnalyticsAction(params: AnalyticsParams = {}) {
         ? rec.approvedAmount
         : rec.amount;
 
-      if (rec.isDebtRepayment || rec.isOpeningFloat) {
-        // Excluded from pure sales timeline
-      } else if (rec.type === "INCOME") {
+      if (rec.type === "INCOME") {
         timelineMap[dateKey].income += amt;
       } else {
         timelineMap[dateKey].expense += amt;
@@ -217,6 +218,7 @@ export async function getSummaryAnalyticsAction(params: AnalyticsParams = {}) {
 
     for (const rec of records) {
       if (rec.status === "REJECTED") continue;
+      if (rec.isDebtRepayment || rec.isOpeningFloat || rec.isDailySettlement) continue;
       const sId = rec.shop ? (rec.shop as any)._id?.toString() || rec.shop.toString() : null;
       if (sId && shopMap[sId]) {
         const amt = rec.status === "APPROVED" && typeof rec.approvedAmount === "number"
@@ -236,6 +238,7 @@ export async function getSummaryAnalyticsAction(params: AnalyticsParams = {}) {
     const catMap: Record<string, { category: string; colorToken: string; total: number; type: string; count: number }> = {};
     for (const rec of records) {
       if (rec.status === "REJECTED") continue;
+      if (rec.isDebtRepayment || rec.isOpeningFloat || rec.isDailySettlement) continue;
       const cat = rec.category as any;
       const catName = cat?.name || "Uncategorized";
       const colorToken = cat?.colorToken || "chart-1";

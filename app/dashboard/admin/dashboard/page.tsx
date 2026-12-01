@@ -202,7 +202,7 @@ export default async function AdminDashboardPage() {
                     {rec.reason || rec.category?.name || "Entry"}
                   </span>
                   <span className="font-mono text-base font-bold text-foreground">
-                    {rec.type === "INCOME" ? "+" : "-"} LKR {Number(rec.amount).toLocaleString()}
+                    {rec.isDailySettlement ? "" : rec.type === "INCOME" ? "+ " : "- "}LKR {Number(rec.amount).toLocaleString()}
                   </span>
                 </div>
 

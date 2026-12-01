@@ -23,6 +23,7 @@ export interface TransactionPdfRecord {
     name?: string;
   };
   type: "INCOME" | "EXPENSE";
+  isDailySettlement?: boolean;
   paymentMethod: string;
   bankAccount?: {
     bankName?: string;
@@ -303,10 +304,15 @@ export function exportTransactionsStatementPDF({
 
     const currentBal = typeof record.currentBalance === "number" ? record.currentBalance : cumulativeBalance;
 
-    const formattedAmount = `${record.type === "INCOME" ? "+" : "-"} ${effectiveAmount.toLocaleString("en-US", {
-      minimumFractionDigits: 2,
-      maximumFractionDigits: 2,
-    })}`;
+    const formattedAmount = record.isDailySettlement
+      ? `SETL ${effectiveAmount.toLocaleString("en-US", {
+          minimumFractionDigits: 2,
+          maximumFractionDigits: 2,
+        })}`
+      : `${record.type === "INCOME" ? "+" : "-"} ${effectiveAmount.toLocaleString("en-US", {
+          minimumFractionDigits: 2,
+          maximumFractionDigits: 2,
+        })}`;
 
     const formattedBalance = `LKR ${currentBal.toLocaleString("en-US", {
       minimumFractionDigits: 2,
@@ -321,7 +327,7 @@ export function exportTransactionsStatementPDF({
       category,
       method,
       desc.length > 50 ? desc.substring(0, 48) + "..." : desc,
-      record.type,
+      record.isDailySettlement ? "SETTLEMENT" : record.type,
       formattedAmount,
       formattedBalance,
       record.status,
