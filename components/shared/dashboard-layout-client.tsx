@@ -35,7 +35,7 @@ export function DashboardLayoutClient({
           <div className="flex flex-1 flex-col h-screen overflow-hidden">
             <AppHeader user={user} />
             <main className="flex-1 overflow-y-auto p-6 md:p-10 lg:p-12 no-scrollbar">
-              <div className="mx-auto max-w-7xl space-y-10 pb-16">{children}</div>
+              <div className="mx-auto max-w-7xl space-y-10 pb-44 sm:pb-52 md:pb-60">{children}</div>
             </main>
           </div>
         </div>

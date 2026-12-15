@@ -107,7 +107,7 @@ export default function LoginPage() {
   return (
     <div className="h-screen w-full bg-background text-foreground antialiased flex overflow-hidden selection:bg-muted/40">
       {/* LEFT COLUMN: Brand, Form & Controls (2/3 width) */}
-      <div className="w-full lg:w-2/3 flex flex-col justify-between p-6 sm:p-10 lg:p-12 xl:p-16 h-full overflow-y-auto no-scrollbar">
+      <div className="w-full lg:w-2/3 flex flex-col justify-between p-6 pb-44 sm:p-10 sm:pb-52 lg:p-12 xl:p-16 h-full overflow-y-auto no-scrollbar">
         {/* Top Header / Branding Bar */}
         <div className="flex items-center justify-between w-full">
           <div className="flex items-center gap-2.5">

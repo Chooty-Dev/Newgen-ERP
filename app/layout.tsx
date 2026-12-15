@@ -4,6 +4,8 @@ import { TooltipProvider } from "@/components/ui/tooltip";
 import Script from "next/script";
 import "./globals.css";
 import { cn } from "@/lib/utils";
+import GlobalSnowfall from "@/components/Snawfall";
+import { ChristmasBoard } from "@/components/ChristmasBoard";
 
 const loraHeading = Lora({ subsets: ['latin'], variable: '--font-heading' });
 
@@ -53,6 +55,8 @@ export default function RootLayout({ children }: LayoutProps<"/">) {
         <TooltipProvider>
           {children}
         </TooltipProvider>
+        <ChristmasBoard />
+        <GlobalSnowfall />
       </body>
     </html>
   );
