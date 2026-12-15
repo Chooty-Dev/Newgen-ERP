@@ -19,8 +19,9 @@ export function ChristmasBoard() {
         alt="Merry Christmas"
         width={1600}
         height={900}
+        draggable={false}
         sizes="(max-width: 640px) 310px, (max-width: 768px) 380px, 415px"
-        className="pointer-events-none max-w-none w-[212%] h-auto -translate-x-[25.9%] translate-y-[0.5%] drop-shadow-[0_8px_18px_rgba(0,0,0,0.22)]"
+        className="pointer-events-none max-w-none w-[212%] h-auto -translate-x-[25.9%] translate-y-[0.5%] select-none [-webkit-user-drag:none] drop-shadow-[0_8px_18px_rgba(0,0,0,0.22)]"
       />
     </div>
   );

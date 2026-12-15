@@ -59,6 +59,7 @@ import {
 import { GlassFold } from "@/components/ui/glass-fold";
 import { useShopNav } from "@/components/shared/shop-nav-context";
 import { SunMoonThemeToggle } from "./animated-theme-toggle";
+import { SleepTimerControl } from "@/components/shared/sleep-timer-control";
 
 interface AppHeaderProps {
   user: {
@@ -301,6 +302,9 @@ export function AppHeader({ user }: AppHeaderProps) {
       </div>
 
       <div className="flex items-center gap-3">
+        {/* Highlighted Idle Sleep Mode Timer (before Theme Switcher) */}
+        <SleepTimerControl />
+
         {/* Animated Sun / Moon Theme Switcher */}
         <div data-tour="header-theme" className="inline-flex">
           <SunMoonThemeToggle

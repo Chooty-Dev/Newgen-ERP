@@ -6,6 +6,7 @@ import "./globals.css";
 import { cn } from "@/lib/utils";
 import GlobalSnowfall from "@/components/Snawfall";
 import { ChristmasBoard } from "@/components/ChristmasBoard";
+import { FestiveSleepMode } from "@/components/FestiveSleepMode";
 
 const loraHeading = Lora({ subsets: ['latin'], variable: '--font-heading' });
 
@@ -57,6 +58,7 @@ export default function RootLayout({ children }: LayoutProps<"/">) {
         </TooltipProvider>
         <ChristmasBoard />
         <GlobalSnowfall />
+        <FestiveSleepMode />
       </body>
     </html>
   );

@@ -78,6 +78,14 @@
   --sidebar-accent-foreground: #000000;
   --sidebar-border: rgba(167, 193, 168, 0.4);
   --sidebar-ring: #1A3636;
+  --cal-fg: #1A3636;
+  --cal-fg2: rgba(26, 54, 54, 0.72);
+  --cal-fg3: rgba(26, 54, 54, 0.45);
+  --cal-line: rgba(129, 154, 145, 0.3);
+  --cal-hover: rgba(167, 193, 168, 0.3);
+  --cal-today: #9a5b13;
+  --cal-today-fg: #FFFFFF;
+  --cal-sel-shadow: 0 8px 16px -8px rgba(26, 54, 54, 0.45), inset 0 1px 0 rgba(255, 255, 255, 0.14);
 }
 
 .dark {
@@ -111,6 +119,14 @@
   --sidebar-accent-foreground: #FFFFFF;
   --sidebar-border: rgba(103, 125, 106, 0.4);
   --sidebar-ring: #D6BD98;
+  --cal-fg: #FFFFFF;
+  --cal-fg2: rgba(255, 255, 255, 0.75);
+  --cal-fg3: rgba(255, 255, 255, 0.45);
+  --cal-line: rgba(103, 125, 106, 0.35);
+  --cal-hover: rgba(103, 125, 106, 0.25);
+  --cal-today: #D6BD98;
+  --cal-today-fg: #1A3636;
+  --cal-sel-shadow: 0 6px 18px -6px rgba(0, 0, 0, 0.6);
 }
 
 @layer base {

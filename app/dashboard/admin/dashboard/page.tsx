@@ -3,6 +3,7 @@ import { getSummaryAnalyticsAction } from "@/actions/reports";
 import { getShopsAction } from "@/actions/shops";
 import { StatusBadge } from "@/components/shared/status-badge";
 import { Button } from "@/components/ui/button";
+import MagicCalendar from "@/components/admin/magic-calendar";
 import Link from "next/link";
 import {
   DollarSign,
@@ -120,7 +121,7 @@ export default async function AdminDashboardPage() {
       </div>
 
       {/* Primary Content Grid */}
-      <div className="grid gap-8 lg:grid-cols-12">
+      <div className="grid gap-8 lg:grid-cols-12 items-start">
         {/* Branches Overview (7 cols) */}
         <div className="lg:col-span-7 glass-panel rounded-3xl p-8 sm:p-10 space-y-8 border-muted/20">
           <div className="flex items-center justify-between">
@@ -169,56 +170,61 @@ export default async function AdminDashboardPage() {
           </div>
         </div>
 
-        {/* Latest Activity (5 cols) */}
-        <div className="lg:col-span-5 glass-panel rounded-3xl p-8 sm:p-10 space-y-8 border-muted/20">
-          <div className="flex items-center justify-between">
-            <h2 className="text-2xl font-bold text-foreground">
-              Recent Activity
-            </h2>
-            <Link
-              href="/dashboard/admin/transactions"
-              className="flex items-center gap-1 text-base font-semibold text-muted-foreground hover:text-foreground transition-colors"
+        {/* Sri Lankan Holiday & Poya Calendar (5 cols) */}
+        <div className="lg:col-span-5 flex justify-center lg:justify-end">
+          <MagicCalendar className="max-w-none" />
+        </div>
+      </div>
+
+      {/* Latest Activity */}
+      <div className="glass-panel rounded-3xl p-8 sm:p-10 space-y-8 border-muted/20">
+        <div className="flex items-center justify-between">
+          <h2 className="text-2xl font-bold text-foreground">
+            Recent Activity
+          </h2>
+          <Link
+            href="/dashboard/admin/transactions"
+            className="flex items-center gap-1 text-base font-semibold text-muted-foreground hover:text-foreground transition-colors"
+          >
+            <span>All</span>
+            <ArrowUpRight className="size-5" />
+          </Link>
+        </div>
+
+        <div className="grid gap-4 md:grid-cols-2">
+          {recentRecords.map((rec: any) => (
+            <div
+              key={rec._id}
+              className="rounded-2xl bg-surface/30 border border-muted/20 p-5 space-y-3"
             >
-              <span>All</span>
-              <ArrowUpRight className="size-5" />
-            </Link>
-          </div>
-
-          <div className="space-y-4">
-            {recentRecords.map((rec: any) => (
-              <div
-                key={rec._id}
-                className="rounded-2xl bg-surface/30 border border-muted/20 p-5 space-y-3"
-              >
-                <div className="flex items-center justify-between">
-                  <span className="font-mono text-base font-bold text-foreground">
-                    {rec.billNumber}
-                  </span>
-                  <StatusBadge status={rec.status} />
-                </div>
-
-                <div className="flex items-center justify-between">
-                  <span className="text-base text-muted-foreground truncate max-w-[200px]">
-                    {rec.reason || rec.category?.name || "Entry"}
-                  </span>
-                  <span className="font-mono text-base font-bold text-foreground">
-                    {rec.isDailySettlement ? "" : rec.type === "INCOME" ? "+ " : "- "}LKR {Number(rec.amount).toLocaleString()}
-                  </span>
-                </div>
-
-                <div className="flex items-center justify-between text-sm text-muted-foreground/80 pt-2 border-t border-muted/20">
-                  <span>{rec.shop?.name || "Global"}</span>
-                  <span>{new Date(rec.date).toLocaleDateString()}</span>
-                </div>
+              <div className="flex items-center justify-between">
+                <span className="font-mono text-base font-bold text-foreground">
+                  {rec.billNumber}
+                </span>
+                <StatusBadge status={rec.status} />
               </div>
-            ))}
 
-            {recentRecords.length === 0 && (
-              <div className="py-12 text-center text-base text-muted-foreground">
-                No recent transactions.
+              <div className="flex items-center justify-between">
+                <span className="text-base text-muted-foreground truncate max-w-[200px]">
+                  {rec.reason || rec.category?.name || "Entry"}
+                </span>
+                <span className="font-mono text-base font-bold text-foreground">
+                  {rec.isDailySettlement ? "" : rec.type === "INCOME" ? "+ " : "- "}LKR {Number(rec.amount).toLocaleString()}
+                </span>
               </div>
-            )}
-          </div>
+
+              <div className="flex items-center justify-between text-sm text-muted-foreground/80 pt-2 border-t border-muted/20">
+                <span>{rec.shop?.name || "Global"}</span>
+                <span>{new Date(rec.date).toLocaleDateString()}</span>
+              </div>
+            </div>
+          ))}
+
+          {recentRecords.length === 0 && (
+            <div className="md:col-span-2 py-12 text-center text-base text-muted-foreground">
+              No recent transactions.
+            </div>
+          )}
         </div>
       </div>
     </div>
